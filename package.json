@@ -1,6 +1,6 @@
 {
 	"name": "devdb",
-	"version": "4.0.1",
+	"version": "4.0.2",
 	"publisher": "damms005",
 	"engines": {
 		"vscode": "^1.90.0"

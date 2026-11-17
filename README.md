@@ -77,11 +77,15 @@ Requirements: VS Code 1.90 or later. DevDb runs on macOS, Windows, Linux and Alp
 | Report a security problem | [Security](https://docs.devdbpro.com/security.html) |
 | Release notes | [Changelog](https://docs.devdbpro.com/changelog.html) |
 
-## Sponsors
+## Support DevDb
 
-- [DevWorkspace Pro](https://devworkspacepro.com): Run, code and ship any project from one desktop app: Files, Git, GitHub, AI agents, terminal and DDEV, Docker or native runtimes. Laravel to Flutter.
+The best way to support DevDb is to get [DevDb Pro](https://devdbpro.com/?ref=ide).
 
-To support DevDb, [sponsor the project](https://github.com/sponsors/damms005), buy [DevDb Pro](https://devdbpro.com/?ref=ide), or see [other projects](https://damms005.dev/projects).
+### Try DevWorkspace Pro
+
+From the developer of DevDb: [DevWorkspace Pro](https://devworkspacepro.com/?ref=devdb) is a desktop app to run, code and ship any project. Files, Git, GitHub, AI agents, terminal, and DDEV, Docker or native runtimes. Laravel to Flutter.
+
+![DevWorkspace Pro app window](https://raw.githubusercontent.com/damms005/devdb-vscode/main/resources/devworkspace-pro/app-window.png)
 
 ## Support
 
