@@ -2,6 +2,8 @@
 
 ### Added
 
+- **DevDb Pro: Manage License** > **Deactivate this device** frees the device on the license server, so you can move the license to another computer. **Remove License** only removes the key from the editor.
+- When the license reaches its device limit, the error shows how many devices you use (for example "2 of 2 devices used") and a **Contact Support** button.
 - `Devdb.showProNotices` setting: turn it off to stop all DevDb Pro and DevWorkspace Pro notices (full pages and messages). The message after an update still shows, but without the Pro offers.
 
 ### Changed

@@ -9,10 +9,19 @@ interface LicenseInfo {
 	status: string;
 }
 
+interface LicenseActionResult {
+	success: boolean;
+	message: string;
+	supportUrl?: string;
+}
+
 const STORAGE_KEY = 'devdb-pro-license';
 
 export class LicenseManager {
-	private static readonly API_BASE = process.env.DEVDB_LICENSE_API_BASE as string;
+	private static get API_BASE(): string {
+		return process.env.DEVDB_LICENSE_API_BASE as string;
+	}
+
 	private cachedMachineId: string | null = null;
 
 	constructor(private secrets: vscode.SecretStorage) {
@@ -50,7 +59,7 @@ export class LicenseManager {
 		return token?.trim();
 	}
 
-	async activateLicense(token: string): Promise<{ success: boolean; message: string }> {
+	async activateLicense(token: string): Promise<LicenseActionResult> {
 		try {
 			const currentMachineId = await this.getMachineId();
 
@@ -110,25 +119,67 @@ export class LicenseManager {
 				};
 			}
 		} catch (error) {
-			if (axios.isAxiosError(error)) {
-				const serverMessage = error.response?.data?.message;
-				if (serverMessage) {
-					return {
-						success: false,
-						message: serverMessage
-					};
+			return this.failureFromError(error, 'License activation failed');
+		}
+	}
+
+	/**
+	 * Frees this device's slot on the license server, then removes the stored license.
+	 */
+	async deactivateLicense(): Promise<LicenseActionResult> {
+		const storedLicense = await this.getStoredLicense();
+
+		if (!storedLicense) {
+			return { success: false, message: 'No license found on this device' };
+		}
+
+		try {
+			const response = await axios.post(
+				`${LicenseManager.API_BASE}/deactivate`,
+				{
+					license: storedLicense.token,
+					machine_id: await this.getMachineId()
+				},
+				{
+					timeout: 10000
 				}
+			);
+
+			await this.removeLicense();
+
+			return {
+				success: true,
+				message: response.data?.message || 'Device deactivated'
+			};
+		} catch (error) {
+			if (axios.isAxiosError(error) && error.response?.data?.status === 'not_activated') {
+				// The server holds no slot for this device, so only the stored license is left to remove
+				await this.removeLicense();
 				return {
-					success: false,
-					message: `License activation failed: ${error.message}`
+					success: true,
+					message: 'This device does not use a license slot. The license is removed from this device.'
 				};
 			}
 
+			return this.failureFromError(error, 'Device deactivation failed');
+		}
+	}
+
+	private failureFromError(error: unknown, prefix: string): LicenseActionResult {
+		if (axios.isAxiosError(error)) {
+			const serverMessage = error.response?.data?.message;
+			const supportUrl = error.response?.data?.support_url;
 			return {
 				success: false,
-				message: `License activation failed: ${error instanceof Error ? error.message : 'Unknown error'}`
+				message: serverMessage || `${prefix}: ${error.message}`,
+				...(supportUrl ? { supportUrl } : {})
 			};
 		}
+
+		return {
+			success: false,
+			message: `${prefix}: ${error instanceof Error ? error.message : 'Unknown error'}`
+		};
 	}
 
 	private async storeLicense(licenseInfo: LicenseInfo): Promise<void> {

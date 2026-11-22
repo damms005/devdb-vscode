@@ -46,7 +46,20 @@ export class LicenseService {
 				this.isLicenseValid = true;
 				vscode.window.showInformationMessage(result.message);
 			} else {
-				vscode.window.showErrorMessage(result.message);
+				this.showErrorWithSupport(result.message, result.supportUrl);
+			}
+		});
+	}
+
+	private showErrorWithSupport(message: string, supportUrl?: string): void {
+		if (!supportUrl) {
+			vscode.window.showErrorMessage(message);
+			return;
+		}
+
+		vscode.window.showErrorMessage(message, 'Contact Support').then(selection => {
+			if (selection === 'Contact Support') {
+				vscode.env.openExternal(vscode.Uri.parse(supportUrl));
 			}
 		});
 	}
@@ -71,8 +84,13 @@ export class LicenseService {
 				action: 'check'
 			},
 			{
+				label: '$(debug-disconnect) Deactivate this device',
+				description: 'Free this device so you can activate the license on another device',
+				action: 'deactivate'
+			},
+			{
 				label: '$(trash) Remove License',
-				description: 'Remove stored license from this device',
+				description: 'Remove the key from this editor only. The device stays activated',
 				action: 'remove'
 			}
 		], {
@@ -87,6 +105,9 @@ export class LicenseService {
 				break;
 			case 'check':
 				await this.checkLicenseStatus();
+				break;
+			case 'deactivate':
+				await this.deactivateDevice();
 				break;
 			case 'remove':
 				await this.removeLicense();
@@ -106,6 +127,31 @@ export class LicenseService {
 				vscode.window.showInformationMessage('✅ License is valid and active');
 			} else {
 				vscode.window.showWarningMessage(`❌ License issue: ${status.message}`);
+			}
+		});
+	}
+
+	private async deactivateDevice(): Promise<void> {
+		const confirm = await vscode.window.showWarningMessage(
+			'Deactivate DevDb Pro on this device? Pro features stop here, and you can activate the license on another device.',
+			{ modal: true },
+			'Deactivate'
+		);
+
+		if (confirm !== 'Deactivate') return;
+
+		await vscode.window.withProgress({
+			location: vscode.ProgressLocation.Notification,
+			title: 'Deactivating this device...',
+			cancellable: false
+		}, async () => {
+			const result = await this.licenseManager.deactivateLicense();
+
+			if (result.success) {
+				this.isLicenseValid = false;
+				vscode.window.showInformationMessage(result.message);
+			} else {
+				this.showErrorWithSupport(result.message, result.supportUrl);
 			}
 		});
 	}
