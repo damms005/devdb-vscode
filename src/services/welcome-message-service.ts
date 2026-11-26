@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { ExtensionConstants } from "../constants";
 import { compareVersions } from './version';
+import { showBlackFridayNotice } from './devworkspacepro-black-friday-notice-service';
 import { showDevWorkspaceProNoticeForDdevWorkspaces, showDevWorkspaceProNoticeForOtherWorkspaces } from './devworkspacepro-notification-service';
 import { isNoticeReleaseLine, showNewDatastoresNotice, userWantsFewerNotifications } from './new-datastores-notification-service';
 import { userWantsProNotices } from './notice-opt-outs';
@@ -9,7 +10,7 @@ const BUTTON_CONDITIONAL_STAR_GITHUB_REPO = "⭐️ Star on GitHub";
 const BUTTON_CONDITIONAL_SPONSOR = "❤️ Sponsor"
 const BUTTON_GET_PRO = "🚀 Get Pro"
 
-export async function showWelcomeMessage(context: vscode.ExtensionContext, hasLicense = false) {
+export async function showWelcomeMessage(context: vscode.ExtensionContext, hasLicense = false, now: Date = new Date()) {
 	const previousVersion = getPreviousVersion(context);
 	const currentVersion = getCurrentVersion();
 
@@ -19,13 +20,14 @@ export async function showWelcomeMessage(context: vscode.ExtensionContext, hasLi
 	const isVersionUpdate = !isNewInstall && !!currentVersion && currentVersion !== previousVersion
 		&& isUpdate(previousVersion, currentVersion);
 
-	// Max one full-page promo per launch, in this order: DevDb v4, then the DevWorkspace Pro
-	// showcase for DDEV projects, then the one for PHP or other code projects without DDEV (7 days later).
-	// Licensed users get a toast for DevDb v4, so a showcase can still show on that launch.
-	const launchNotice = currentVersion ? await showNewDatastoresNotice(context, currentVersion, { hasLicense }) : 'none';
-	let fullPagePromoShownThisLaunch = launchNotice === 'webview';
-	fullPagePromoShownThisLaunch = await showDevWorkspaceProNoticeForDdevWorkspaces(context, isNewInstall, { fullPagePromoShownThisLaunch }) || fullPagePromoShownThisLaunch;
-	await showDevWorkspaceProNoticeForOtherWorkspaces(context, isNewInstall, { fullPagePromoShownThisLaunch });
+	// Max one full-page promo per launch, in this order: DevWorkspace Pro Black Friday (until Dec 9), DevDb v4,
+	// then the DevWorkspace Pro showcase for DDEV projects, then the one for PHP or other code projects without
+	// DDEV (7 days later). Licensed users get a toast for DevDb v4, so a showcase can still show on that launch.
+	let fullPagePromoShownThisLaunch = await showBlackFridayNotice(context, { now });
+	const launchNotice = currentVersion ? await showNewDatastoresNotice(context, currentVersion, { hasLicense, fullPagePromoShownThisLaunch, now }) : 'none';
+	fullPagePromoShownThisLaunch = launchNotice === 'webview' || fullPagePromoShownThisLaunch;
+	fullPagePromoShownThisLaunch = await showDevWorkspaceProNoticeForDdevWorkspaces(context, isNewInstall, { fullPagePromoShownThisLaunch, now }) || fullPagePromoShownThisLaunch;
+	await showDevWorkspaceProNoticeForOtherWorkspaces(context, isNewInstall, { fullPagePromoShownThisLaunch, now });
 
 	if (isNewInstall) {
 		showMessageAndButtons(`Thanks for using DevDb.`, context)

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta http-equiv="Content-Security-Policy" content="{{csp}}">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Black Friday: 40% off DevWorkspace Pro</title>
+	<link rel="stylesheet" href="{{asset:devworkspacepro/notice.css}}">
+	<link rel="stylesheet" href="{{asset:devworkspacepro/black-friday.css}}">
+</head>
+<body>
+	<button class="close" data-command="close" aria-label="Close">
+		<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+	</button>
+
+	<main class="banner bf">
+		<section class="hero">
+			<div class="copy">
+				<p class="label">Black Friday 2026 · DevWorkspace Pro</p>
+				<h1>40% off<br><span class="h1-soft">DevWorkspace Pro.</span></h1>
+				<p class="lead">DevWorkspace Pro is a desktop app that keeps your files, Git, GitHub, AI agents, terminal and runtimes in one place. It runs your DDEV, Docker Compose and Laravel Sail projects, and it sends a failed GitHub Actions run to Claude Code, Codex or OpenCode in two clicks.</p>
+				<div class="actions">
+					<button class="btn" data-command="seeOffer">See the offer</button>
+				</div>
+				<div class="offer">
+					<p>It is <strong class="offer-pct">40% off</strong> for Black Friday with this code. Type it at checkout.</p>
+					<div class="coupon"><span class="coupon-sheen" aria-hidden="true"></span><span class="coupon-label">Code</span><code class="coupon-code">{{discountCode}}</code><button class="coupon-copy" data-command="copyCode" data-done="✓ Copied" aria-label="Copy code {{discountCode}}">Copy</button></div>
+					<p class="bf-ends">The code works until Dec 9, 23:00 UTC. New purchases only.</p>
+				</div>
+			</div>
+
+			<div class="bf-plans" aria-label="Black Friday prices">
+				<article class="bf-plan">
+					<h2 class="bf-plan-name">Monthly</h2>
+					<p class="bf-price"><span class="bf-sale">$5.40</span><s class="bf-list">$9</s></p>
+					<p class="bf-term">For the first month. Then $9 a month.</p>
+				</article>
+				<article class="bf-plan">
+					<h2 class="bf-plan-name">Yearly</h2>
+					<p class="bf-price"><span class="bf-sale">$57</span><s class="bf-list">$95</s></p>
+					<p class="bf-term">For the first year. Then $95 a year.</p>
+				</article>
+				<article class="bf-plan">
+					<h2 class="bf-plan-name">Lifetime</h2>
+					<p class="bf-price"><span class="bf-sale">$299.40</span><s class="bf-list">$499</s></p>
+					<p class="bf-term">Paid once. No renewal.</p>
+				</article>
+			</div>
+		</section>
+	</main>
+
+	<script nonce="{{nonce}}" src="{{asset:notice.js}}"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+/* DevWorkspace Pro Black Friday page. Loads after notice.css and uses its colors, type, button and coupon. */
+.bf .hero { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 56px; }
+.bf .lead { max-width: 520px; }
+.bf-ends { margin-top: 12px; }
+
+.bf-plans { display: grid; gap: 14px; }
+.bf-plan {
+	display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 16px;
+	padding: 20px 24px; border-radius: 14px; background: var(--surface); box-shadow: var(--edge);
+}
+.bf-plan-name { font-size: 15px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.bf-price { grid-row: span 2; display: flex; align-items: baseline; gap: 10px; }
+.bf-sale { font-size: clamp(30px, 3vw, 40px); font-weight: 700; letter-spacing: -0.03em; color: var(--title); }
+.bf-list { font-size: 17px; color: var(--muted); }
+.bf-term { font-size: 14px; color: var(--muted); }
+
+@media (max-width: 900px) {
+	.bf .hero { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+	.bf-plan { text-align: left; }
+}

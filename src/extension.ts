@@ -5,6 +5,7 @@ import { LaravelCodelensProvider } from './services/codelens/code-lens-service';
 import { getCurrentVersion, showWelcomeMessage } from './services/welcome-message-service';
 import { resetNewDatastoresNotice, showNewDatastoresNotice } from './services/new-datastores-notification-service';
 import { previewDevWorkspaceProNotice } from './services/devworkspacepro-notification-service';
+import { previewBlackFridayNotice } from './services/devworkspacepro-black-friday-notice-service';
 import { LaravelFactoryGenerator } from './services/laravel/factory-generator';
 import { getDatabase, setLicenseChecker } from './services/messenger';
 import { SqlQueryCodeLensProvider, explainSelectedQuery } from './services/codelens/laravel/sql-query-explainer-provider';
@@ -181,6 +182,12 @@ function registerDevCommands(context: vscode.ExtensionContext) {
 	context.subscriptions.push(
 		vscode.commands.registerCommand('devdb.dev.previewDevWorkspaceProPhpNotice', (args?: { newInstall?: boolean }) => {
 			previewDevWorkspaceProNotice(context, args?.newInstall ?? false, 'php');
+		})
+	);
+
+	context.subscriptions.push(
+		vscode.commands.registerCommand('devdb.dev.previewBlackFridayNotice', () => {
+			previewBlackFridayNotice(context);
 		})
 	);
 

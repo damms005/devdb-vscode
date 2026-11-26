@@ -133,6 +133,12 @@
 				"title": "Preview DevWorkspace Pro Notice (any project)",
 				"category": "DevDb (Dev)",
 				"enablement": "devdb.isDevelopment"
+			},
+			{
+				"command": "devdb.dev.previewBlackFridayNotice",
+				"title": "Preview DevWorkspace Pro Black Friday Notice",
+				"category": "DevDb (Dev)",
+				"enablement": "devdb.isDevelopment"
 			}
 		],
 		"jsonValidation": [
@@ -219,6 +225,10 @@
 				},
 				{
 					"command": "devdb.dev.previewDevWorkspaceProAnyProjectNotice",
+					"when": "devdb.isDevelopment"
+				},
+				{
+					"command": "devdb.dev.previewBlackFridayNotice",
 					"when": "devdb.isDevelopment"
 				}
 			],

@@ -63,11 +63,16 @@ const optOuts = require('../../../services/notice-opt-outs');
 const recommendation = require('../../../services/devworkspacepro-recommendation-service');
 const ddevDetection = require('../../../services/ddev-detection-service');
 const devWorkspaceProDetection = require('../../../services/devworkspacepro-detection-service');
+const blackFriday = require('../../../services/devworkspacepro-black-friday-notice-service');
 
 /** Dates around the old 2026-12-25 opt-out date: the full pages ignore opt-outs on both sides. */
 const BEFORE_DEC_25 = new Date(2026, 11, 24, 23, 59);
 const AFTER_DEC_25 = new Date(2026, 11, 25, 0, 0);
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Welcome tests that are not about the Black Friday page start as users who saw it. */
+const SAW_BLACK_FRIDAY = { [blackFriday.BLACK_FRIDAY_CONTENT_VERSION_KEY]: blackFriday.BLACK_FRIDAY_CONTENT_VERSION };
+/** A time during the Black Friday offer. */
+const DURING_BLACK_FRIDAY = new Date(Date.UTC(2026, 10, 26, 9, 0));
 
 function makeFakeContext(initial: Record<string, any> = {}) {
 	const store = new Map<string, any>(Object.entries(initial));
@@ -404,11 +409,63 @@ describe('Promo notices', function () {
 		});
 	});
 
+	describe('DevWorkspace Pro Black Friday page', () => {
+		const sawV2 = () => makeFakeContext({ [devWorkspacePro.ADVERTISED_RELEASE_KEY]: devWorkspacePro.DEVWORKSPACEPRO_RELEASE, [devWorkspacePro.NOTICE_CONTENT_VERSION_KEY]: devWorkspacePro.NOTICE_CONTENT_VERSION, [newDatastores.NOTICE_SHOWN_KEY]: true });
+
+		it('shows once per user in every workspace type, also to users who saw the v2 showcase', async () => {
+			for (const makeRoot of [undefined, makeDdevWorkspace, makePhpWorkspace, makeGitWorkspace]) {
+				const root = makeRoot?.();
+				const context = sawV2();
+				assert.strictEqual(await blackFriday.showBlackFridayNotice(context, { now: DURING_BLACK_FRIDAY }), true, makeRoot?.name ?? 'no folder');
+				assert.strictEqual(context.store.get(blackFriday.BLACK_FRIDAY_CONTENT_VERSION_KEY), blackFriday.BLACK_FRIDAY_CONTENT_VERSION);
+				assert.strictEqual(await blackFriday.showBlackFridayNotice(context, { now: DURING_BLACK_FRIDAY }), false, 'once only');
+				if (root) fs.rmSync(root, { recursive: true, force: true });
+			}
+			await flushTimers();
+			assert.deepStrictEqual(createdPanels, Array(4).fill(blackFriday.BLACK_FRIDAY_VIEW_TYPE));
+		});
+
+		it('never shows from Dec 9, 23:00 UTC', async () => {
+			assert.ok(blackFriday.shouldShowBlackFridayNotice(makeFakeContext(), new Date(Date.UTC(2026, 11, 9, 22, 59))));
+			const context = makeFakeContext();
+			assert.strictEqual(await blackFriday.showBlackFridayNotice(context, { now: new Date(Date.UTC(2026, 11, 9, 23, 0)) }), false);
+			assert.strictEqual(context.store.size, 0);
+		});
+
+		it('Devdb.showProNotices off, or another full page this launch: no show, and it stays pending', async () => {
+			const context = makeFakeContext();
+			settings.showProNotices = false;
+			assert.strictEqual(await blackFriday.showBlackFridayNotice(context, { now: DURING_BLACK_FRIDAY }), false);
+			delete settings.showProNotices;
+			assert.strictEqual(await blackFriday.showBlackFridayNotice(context, { now: DURING_BLACK_FRIDAY, fullPagePromoShownThisLaunch: true }), false);
+			assert.strictEqual(context.store.size, 0);
+			await flushTimers();
+			assert.deepStrictEqual(createdPanels, []);
+		});
+
+		it('welcome: Black Friday first and alone, then DevDb v4, then the PHP showcase 7 days later', async () => {
+			const root = makePhpWorkspace();
+			const context = makeFakeContext({ 'devdb-version': '3.1.0' });
+			const launch = async (now: Date) => {
+				createdPanels.length = 0;
+				await welcome.showWelcomeMessage(context, false, now);
+				await flushTimers();
+				return [...createdPanels];
+			};
+
+			assert.deepStrictEqual(await launch(DURING_BLACK_FRIDAY), [blackFriday.BLACK_FRIDAY_VIEW_TYPE]);
+			assert.deepStrictEqual(await launch(DURING_BLACK_FRIDAY), ['devdb-new-datastores-notice']);
+			assert.deepStrictEqual(await launch(DURING_BLACK_FRIDAY), [], 'too soon after the DevDb v4 notice');
+			assert.deepStrictEqual(await launch(new Date(DURING_BLACK_FRIDAY.getTime() + 7 * DAY_MS)), ['devworkspacepro-php-notice']);
+			fs.rmSync(root, { recursive: true, force: true });
+		});
+	});
+
 	describe('welcome message', () => {
 		it('shows the DevDb v4 notice first and defers the DevWorkspace Pro showcase', async () => {
 			const ddevRoot = makeDdevWorkspace();
 
-			const context = makeFakeContext({ 'devdb-version': '3.1.0' });
+			const context = makeFakeContext({ 'devdb-version': '3.1.0', ...SAW_BLACK_FRIDAY });
 			await welcome.showWelcomeMessage(context, false);
 			await flushTimers();
 			assert.deepStrictEqual(createdPanels, ['devdb-new-datastores-notice']);
@@ -432,7 +489,7 @@ describe('Promo notices', function () {
 		it('licensed users get the DevDb v4 toast and the showcase on the same launch', async () => {
 			const ddevRoot = makeDdevWorkspace();
 
-			const context = makeFakeContext({ 'devdb-version': '3.1.0' });
+			const context = makeFakeContext({ 'devdb-version': '3.1.0', ...SAW_BLACK_FRIDAY });
 			await welcome.showWelcomeMessage(context, true);
 			await flushTimers();
 			assert.deepStrictEqual(createdPanels, ['devworkspacepro-notice']);
@@ -446,7 +503,7 @@ describe('Promo notices', function () {
 			['other code projects', makeGitWorkspace, 'devworkspacepro-any-project-notice'],
 		] as const) it(`${kind} without DDEV: DevDb v4 first, the showcase on a start 7 days later, one full page per start`, async () => {
 			const root = makeRoot();
-			const context = makeFakeContext({ 'devdb-version': '3.1.0' });
+			const context = makeFakeContext({ 'devdb-version': '3.1.0', ...SAW_BLACK_FRIDAY });
 
 			await welcome.showWelcomeMessage(context, false);
 			await flushTimers();
@@ -474,7 +531,7 @@ describe('Promo notices', function () {
 		for (const makeRoot of [makePhpWorkspace, makeGitWorkspace]) it(`never shows the ${makeRoot.name} showcase on the start that shows DevDb v4`, async () => {
 			const root = makeRoot();
 			// The wait from the first 4.x start has passed, but the v4 notice is still pending.
-			const context = makeFakeContext({ 'devdb-version': '3.1.0', [newDatastores.FIRST_START_AT_KEY]: Date.now() - 30 * DAY_MS });
+			const context = makeFakeContext({ 'devdb-version': '3.1.0', ...SAW_BLACK_FRIDAY, [newDatastores.FIRST_START_AT_KEY]: Date.now() - 30 * DAY_MS });
 			await welcome.showWelcomeMessage(context, false);
 			await flushTimers();
 			assert.deepStrictEqual(createdPanels, ['devdb-new-datastores-notice']);
@@ -529,7 +586,7 @@ describe('Promo notices', function () {
 
 		it('off: the update message still shows, without the Pro line and the Get Pro button', async () => {
 			const root = makeDdevWorkspace();
-			await welcome.showWelcomeMessage(makeFakeContext({ 'devdb-version': '3.1.0' }), false);
+			await welcome.showWelcomeMessage(makeFakeContext({ 'devdb-version': '3.1.0', ...SAW_BLACK_FRIDAY }), false);
 			assert.ok(infoMessages.some(message => message.includes('Gift DevDb Pro')));
 			assert.ok(infoButtons.some(buttons => buttons.includes('🚀 Get Pro')));
 
@@ -612,6 +669,7 @@ describe('Promo notices', function () {
 			['devworkspacepro (new install)', (nonce: string) => devWorkSpaceProHtml(nonce, true)],
 			['devworkspacepro (PHP)', (nonce: string) => devWorkSpaceProHtml(nonce, false, 'php')],
 			['devworkspacepro (any project)', (nonce: string) => devWorkSpaceProHtml(nonce, false, 'any-project')],
+			['devworkspacepro (Black Friday)', (nonce: string) => blackFriday.getBlackFridayNoticeHtml(webview, nonce, extensionPath)],
 		] as const) {
 			it(`${name} notice has a strict CSP, no inline handlers or styles, and only local assets that exist`, () => {
 				const nonce = html.getNonce();
@@ -716,8 +774,16 @@ describe('Promo notices', function () {
 			});
 		}
 
+		it('the Black Friday page shows the code, the three plans and the offer button', () => {
+			const page: string = blackFriday.getBlackFridayNoticeHtml(webview, html.getNonce(), extensionPath);
+			for (const text of ['BLACKFRIDAY40OFF', 'data-command="copyCode"', 'data-command="seeOffer"', 'Monthly', '$5.40', 'Yearly', '$57', 'Lifetime', '$299.40', 'Dec 9, 23:00 UTC']) {
+				assert.ok(page.includes(text), `page misses ${text}`);
+			}
+			assert.strictEqual(blackFriday.BLACK_FRIDAY_URL, 'https://devworkspacepro.com/black-friday?ref=ide');
+		});
+
 		it('notice styles use no linear gradients or gradient text, and glass only on the v4 numeral', () => {
-			for (const file of ['v4/notice.css', 'devworkspacepro/notice.css', 'devworkspacepro/terminal.css']) {
+			for (const file of ['v4/notice.css', 'devworkspacepro/notice.css', 'devworkspacepro/terminal.css', 'devworkspacepro/black-friday.css']) {
 				const css = fs.readFileSync(path.join(extensionPath, 'resources/notices', file), 'utf8');
 				assert.ok(!/(linear|conic)-gradient\(|background-clip:\s*text/i.test(css), `${file} uses a gradient`);
 				for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
