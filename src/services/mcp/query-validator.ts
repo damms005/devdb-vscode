@@ -26,6 +26,8 @@ const SQL_ALWAYS_BLOCKED: { pattern: RegExp, label: string }[] = [
 	{ pattern: /\bpg_(read_file|read_binary_file|ls_dir|stat_file|write_file)\s*\(/i, label: 'server file access function' },
 	{ pattern: /\blo_(import|export|from_bytea|put)\s*\(/i, label: 'large object function' },
 	{ pattern: /\bdblink\w*\s*\(/i, label: 'dblink' },
+	// MySQL / MariaDB
+	{ pattern: /\bLOAD_FILE\s*\(/i, label: 'server file access function' },
 	// ClickHouse
 	{ pattern: /^SYSTEM\b/i, label: 'SYSTEM' },
 	{ pattern: /^KILL\b/i, label: 'KILL' },

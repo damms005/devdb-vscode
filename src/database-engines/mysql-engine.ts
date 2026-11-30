@@ -152,11 +152,12 @@ export class MysqlEngine implements DatabaseEngine {
 const MYSQL_READ_ONLY_KEYWORDS = ['SELECT', 'WITH', 'SHOW', 'DESCRIBE', 'DESC', 'EXPLAIN', 'TABLE', 'VALUES'];
 
 /**
- * Side effects a READ ONLY transaction does not stop: server-side file writes and
+ * What a READ ONLY transaction does not stop: server-side file reads and writes, and
  * session-level locks.
  */
 const MYSQL_READ_ONLY_DENIED_PATTERNS = [
 	/\bINTO\s+(OUTFILE|DUMPFILE)\b/i,
+	/\bLOAD_FILE\s*\(/i,
 	/\b(GET_LOCK|RELEASE_LOCK|RELEASE_ALL_LOCKS)\s*\(/i,
 ];
 

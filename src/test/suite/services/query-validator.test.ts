@@ -125,6 +125,14 @@ describe('Query Validator', () => {
 			assert.strictEqual(validateQuery("SELECT * FROM dblink('host=x', 'select 1') AS t(a int)", 'postgres', writes).allowed, false);
 		});
 
+		it('blocks MySQL LOAD_FILE, also when hidden in an executable comment', () => {
+			for (const query of ["SELECT LOAD_FILE('/etc/passwd')", "SELECT load_file ('/etc/passwd')", "SELECT /*!LOAD_FILE('/etc/passwd')*/", "SELECT LOAD_FILE/**/('/etc/passwd')"]) {
+				assert.strictEqual(validateQuery(query, 'mysql').allowed, false, query);
+				assert.strictEqual(validateQuery(query, 'mysql', writes).allowed, false, query);
+			}
+			assert.strictEqual(validateQuery("SELECT 'LOAD_FILE(x)' AS note", 'mysql').allowed, true);
+		});
+
 		it('blocks ClickHouse KILL and table functions', () => {
 			assert.strictEqual(validateQuery('KILL QUERY WHERE 1', 'clickhouse', writes).allowed, false);
 			assert.strictEqual(validateQuery("SELECT * FROM url('http://x', CSV)", 'clickhouse', writes).allowed, false);

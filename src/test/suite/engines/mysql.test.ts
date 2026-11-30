@@ -246,6 +246,7 @@ describe('MySQL Tests', () => {
 				'SELECT 1; DELETE FROM users',
 				'WITH d AS (SELECT 1) DELETE FROM users',
 				"SELECT * FROM users INTO OUTFILE '/tmp/devdb-out.txt'",
+				"SELECT LOAD_FILE('/etc/passwd')",
 				'/*!DELETE FROM users*/',
 			]) {
 				await assert.rejects(engine.rawQuery(bypass, { readOnly: true }), JSON.stringify(bypass));

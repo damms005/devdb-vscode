@@ -12,6 +12,10 @@
 - The full-page Pro notices (DevDb v4 and the DevWorkspace Pro showcases) ignore "Don't show again" and the fewer-notifications settings. Turn off `Devdb.showProNotices` to stop them. Toasts are not changed.
 - README: the "Sponsors" section is now "Support DevDb" (DevDb Pro and DevWorkspace Pro).
 
+### Security
+
+- MCP read-only queries on MySQL and MariaDB now block `LOAD_FILE()`, so an AI agent cannot read files on the database server. Thanks to Zongrui Peng for the report.
+
 ## 4.0.1
 
 ### Added
