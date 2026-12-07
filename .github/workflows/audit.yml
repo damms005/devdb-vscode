@@ -15,6 +15,28 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
+    env:
+      # tar is build-time only (node-gyp, trusted archives): drop these ignores when node-gyp supports tar 8.
+      TAR_GHSA_IGNORES: >-
+        GHSA-25mm-r35j-6hgm
+        GHSA-3wwj-8j6r-q339
+        GHSA-4pf9-5fpx-xmr6
+        GHSA-6wwr-g865-f46r
+        GHSA-72fp-85cc-g945
+        GHSA-7c32-79xj-j3jp
+        GHSA-9239-v992-p74f
+        GHSA-98v3-7xjr-fg83
+        GHSA-9hmx-4f52-v64x
+        GHSA-ffhw-4r4q-5cwv
+        GHSA-gvrf-jx37-rjv5
+        GHSA-hqgx-p3r3-2cfg
+        GHSA-jmj2-9c5q-vw73
+        GHSA-mhqm-9wj8-w7r4
+        GHSA-mpg7-vg3p-wc3m
+        GHSA-qv2w-fc3h-pm27
+        GHSA-rgjp-p5j7-w36x
+        GHSA-wpwg-r92p-fjjh
+        GHSA-xm6h-2993-3ch9
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Setup Bun
@@ -22,27 +44,22 @@ jobs:
         with:
           bun-version: "1.4.2"
       - name: Audit bun.lock (high and critical)
-        # tar is build-time only (node-gyp, trusted archives): drop these ignores when node-gyp supports tar 8.
-        run: >-
-          bun audit --audit-level=high
-          --ignore=GHSA-25mm-r35j-6hgm
-          --ignore=GHSA-3wwj-8j6r-q339
-          --ignore=GHSA-4pf9-5fpx-xmr6
-          --ignore=GHSA-6wwr-g865-f46r
-          --ignore=GHSA-72fp-85cc-g945
-          --ignore=GHSA-7c32-79xj-j3jp
-          --ignore=GHSA-9239-v992-p74f
-          --ignore=GHSA-98v3-7xjr-fg83
-          --ignore=GHSA-9hmx-4f52-v64x
-          --ignore=GHSA-ffhw-4r4q-5cwv
-          --ignore=GHSA-gvrf-jx37-rjv5
-          --ignore=GHSA-hqgx-p3r3-2cfg
-          --ignore=GHSA-jmj2-9c5q-vw73
-          --ignore=GHSA-mhqm-9wj8-w7r4
-          --ignore=GHSA-mpg7-vg3p-wc3m
-          --ignore=GHSA-qv2w-fc3h-pm27
-          --ignore=GHSA-rgjp-p5j7-w36x
-          --ignore=GHSA-wpwg-r92p-fjjh
-          --ignore=GHSA-xm6h-2993-3ch9
+        run: bun audit --audit-level=high $(printf -- '--ignore=%s ' $TAR_GHSA_IGNORES)
       - name: Audit package-lock.json runtime dependencies (high and critical)
-        run: npm audit --package-lock-only --audit-level=high --omit=dev
+        # npm audit has no --ignore flag, so filter its JSON report with the same list.
+        run: |
+          npm audit --package-lock-only --omit=dev --json > "$RUNNER_TEMP/npm-audit.json" || true
+          jq -r --arg ignored "$TAR_GHSA_IGNORES" '
+            if has("vulnerabilities") | not then error("npm audit gave no report: \(.error.summary // .)") end
+            | ($ignored | split(" ") | map(select(length > 0))) as $ignore
+            | [.vulnerabilities[].via[] | objects
+                | select(.severity == "high" or .severity == "critical")
+                | select((.url // "" | ltrimstr("https://github.com/advisories/")) as $id | $ignore | index($id) | not)
+                | "\(.severity) \(.name) \(.url) \(.title)"]
+            | unique[]
+          ' "$RUNNER_TEMP/npm-audit.json" > "$RUNNER_TEMP/npm-audit-findings.txt"
+          if [ -s "$RUNNER_TEMP/npm-audit-findings.txt" ]; then
+            cat "$RUNNER_TEMP/npm-audit-findings.txt"
+            exit 1
+          fi
+          echo "No high or critical advisories outside the ignore list."
