@@ -406,7 +406,7 @@
 		"sql-formatter": "^15.8.2",
 		"sqlite3": "^6.0.1",
 		"ssh2": "^1.17.0",
-		"tedious": "^19.2.2",
+		"tedious": "^20.4.1",
 		"yaml": "^2.9.0"
 	},
 	"overrides": {
