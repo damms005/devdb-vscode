@@ -399,7 +399,7 @@
 		"lru-cache": "^11.5.2",
 		"mongodb": "^7.9.0",
 		"mysql": "^2.18.1",
-		"mysql2": "^3.23.2",
+		"mysql2": "^3.25.0",
 		"node-machine-id": "^1.1.12",
 		"node-sqlite3-wasm": "^0.8.60",
 		"npm-run-all": "^4.1.5",
@@ -416,7 +416,7 @@
 		"sql-formatter": "^15.8.2",
 		"sqlite3": "^6.0.1",
 		"ssh2": "^1.17.0",
-		"tedious": "^19.2.2",
+		"tedious": "^20.4.1",
 		"yaml": "^2.9.0"
 	},
 	"overrides": {
