@@ -21,6 +21,21 @@ const os = require('os');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
+
+// Windows runners have no unzip. Windows tar.exe (bsdtar) reads zip; use its full path, because
+// Git for Windows puts GNU tar (no zip support) first on PATH in bash steps.
+const WINDOWS_TAR = 'C:\\Windows\\System32\\tar.exe';
+
+function listVsix(vsixPath) {
+	const [cmd, args] = process.platform === 'win32' ? [WINDOWS_TAR, ['-tf', vsixPath]] : ['unzip', ['-Z1', vsixPath]];
+	return execFileSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split(/\r?\n/);
+}
+
+function readVsixEntry(vsixPath, file) {
+	const [cmd, args] = process.platform === 'win32' ? [WINDOWS_TAR, ['-xOf', vsixPath, file]] : ['unzip', ['-p', vsixPath, file]];
+	return execFileSync(cmd, args, { maxBuffer: 1024 * 1024 * 1024 });
+}
+
 const DUCKDB_SCOPE = path.join(ROOT, 'node_modules', '@duckdb');
 
 /** VS Code target -> @duckdb/node-bindings-<suffix>. null = DuckDB not supported. */
@@ -176,7 +191,7 @@ function verifyBinaries(target, vsixPath, listing) {
 	}
 	console.log(`Native binaries (expected ${formatBinary(expected)} for '${target || 'universal'}'):`);
 	for (const file of nodeFiles) {
-		const buf = execFileSync('unzip', ['-p', vsixPath, file], { maxBuffer: 1024 * 1024 * 1024 });
+		const buf = readVsixEntry(vsixPath, file);
 		const found = describeBinary(buf);
 		const ok = binaryMatches(found, expected);
 		const extra = found && found.libc === 'glibc' && found.maxGlibc ? ` (needs glibc >= ${found.maxGlibc})` : '';
@@ -260,7 +275,7 @@ function prepare(target) {
 }
 
 function verify(target, vsixPath) {
-	const listing = execFileSync('unzip', ['-Z1', vsixPath], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split(/\r?\n/);
+	const listing = listVsix(vsixPath);
 	const nodeFiles = listing.filter(f => /^extension\/node_modules\/@duckdb\/node-bindings-[^/]+\/duckdb\.node$/.test(f));
 	const pkgName = bindingFor(target);
 	const expected = pkgName ? [`extension/node_modules/${pkgName}/duckdb.node`] : [];
