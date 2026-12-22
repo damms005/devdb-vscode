@@ -32,34 +32,10 @@
 				<p class="ny-ends">The code works until {{endsAt}}, on the first payment of a new plan.</p>
 			</div>
 
-			<div class="visual" role="img" aria-label="DevWorkspace Pro windows: an AI session, Scratchpad, Git Changes and Files">
-				<div class="deck">
-					<figure class="win win-ai mock-frame" data-depth="0">
-						<div class="win-bar"><span class="win-dots"><i></i><i></i><i></i></span><span class="win-title">acme-app — Overview</span></div>
-						<div class="win-body win-app">{{include:devworkspacepro/mocks/overview.html}}{{include:devworkspacepro/mocks/status-bar.html}}</div><div class="win-launcher">{{include:devworkspacepro/mocks/ai-launcher.html}}</div><div class="win-session">{{include:devworkspacepro/mocks/ai-session.html}}</div>
-					</figure>
-					<figure class="win win-scratchpad mock-frame" data-depth="1">
-						<div class="win-bar"><span class="win-dots"><i></i><i></i><i></i></span><span class="win-title">acme-app — Scratchpad</span></div>
-						<div class="win-body win-pad">{{include:devworkspacepro/mocks/scratchpad.html}}</div>
-					</figure>
-					<figure class="win win-git mock-frame" data-depth="2">
-						<div class="win-bar"><span class="win-dots"><i></i><i></i><i></i></span><span class="win-title">acme-app — Git Changes</span></div>
-						<div class="win-body win-flush">{{include:devworkspacepro/mocks/git-changes.html}}</div>
-					</figure>
-					<figure class="win win-files mock-frame" data-depth="3">
-						<div class="win-bar"><span class="win-dots"><i></i><i></i><i></i></span><span class="win-title">acme-app — Files</span></div>
-						<div class="win-body win-flush">{{include:devworkspacepro/mocks/files.html}}</div>
-					</figure>
-				</div>
-				<div class="keys" aria-hidden="true">
-					<span class="key key-mod">
-						<span class="mac-only"><span class="key-glyph">⌘</span><span class="key-word">command</span></span>
-						<span class="pc-only"><span class="key-word">ctrl</span></span>
-					</span>
-					<span class="key key-letter">J</span>
-				</div>
-			</div>
+			{{include:devworkspacepro/showcase-deck.html}}
 		</section>
+
+		{{include:devworkspacepro/showcase-strip.html}}
 	</main>
 
 	<script nonce="{{nonce}}" src="{{asset:notice.js}}"></script>

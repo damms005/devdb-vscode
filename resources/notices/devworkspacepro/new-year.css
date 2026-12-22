@@ -1,4 +1,4 @@
-/* DevWorkspace Pro New Year page. Loads after notice.css and uses its deck, keys, button and coupon. */
+/* DevWorkspace Pro New Year page. Loads after notice.css and uses its deck, strip, keys, button and coupon. */
 .ny h1 { font-size: clamp(40px, 4.3vw, 56px); }
 .ny .ny-pct { color: var(--accent); }
 .ny .h1-soft { white-space: nowrap; }
@@ -9,6 +9,18 @@
 .ny-prices s { opacity: 0.8; }
 .ny-ends { margin-top: 14px; font-size: 13.5px; color: var(--muted); }
 
+/* Narrow: a smaller deck and title-only tabs, so the offer, deck and strip fit without a scrollbar. */
 @media (max-width: 900px) {
-	.ny-prices { justify-content: center; }
+	.ny.banner { padding: 32px 24px 20px; }
+	.ny .hero { gap: 20px; }
+	.ny .label { margin-bottom: 6px; }
+	.ny h1 { margin-bottom: 12px; }
+	.ny .lead { margin-bottom: 16px; }
+	.ny-prices { justify-content: center; margin: 12px 0 16px; }
+	.ny .visual { height: 340px; }
+	.ny .deck, .ny .keys { zoom: 0.78; }
+	.ny .strip { margin-top: 16px; }
+	.ny .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 8px; }
+	.ny .tab { padding-top: 10px; }
+	.ny .tab > span { display: none; }
 }

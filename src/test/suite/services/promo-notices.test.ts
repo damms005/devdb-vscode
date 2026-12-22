@@ -788,11 +788,13 @@ describe('Promo notices', function () {
 		});
 
 		it('every DevWorkspace Pro template exists and embeds its mocks', () => {
+			// Shared parts (the showcase deck and strip) are includes too: count the mocks they embed.
+			const readExpanded = (file: string): string => fs.readFileSync(path.join(extensionPath, 'resources/notices', file), 'utf8')
+				.replace(/\{\{include:(devworkspacepro\/showcase-[^}]+)\}\}/g, (_, part: string) => readExpanded(part));
 			for (const { template: file } of Object.values(devWorkspacePro.NOTICE_VARIANTS) as any[]) {
-				const template = fs.readFileSync(path.join(extensionPath, 'resources/notices', file), 'utf8');
-				assert.ok([...template.matchAll(/\{\{include:([^}]+)\}\}/g)].length >= 6, file);
+				assert.ok([...readExpanded(file).matchAll(/\{\{include:([^}]+)\}\}/g)].length >= 6, file);
 			}
-			const template = fs.readFileSync(path.join(extensionPath, 'resources/notices', devWorkspacePro.NOTICE_TEMPLATE), 'utf8');
+			const template = readExpanded(devWorkspacePro.NOTICE_TEMPLATE);
 			const includes = [...template.matchAll(/\{\{include:([^}]+)\}\}/g)].map(match => match[1]);
 			assert.ok(includes.length >= 2);
 			const page = devWorkSpaceProHtml(html.getNonce(), false);
@@ -854,12 +856,17 @@ describe('Promo notices', function () {
 			assert.strictEqual(blackFriday.BLACK_FRIDAY_URL, 'https://devworkspacepro.com/black-friday?ref=ide');
 		});
 
-		it('the New Year page shows the code, the percent, the end time, the three plans, the offer button and the app deck', () => {
+		it('the New Year page shows the code, the percent, the end time, the three plans, the offer button and the feature deck', () => {
 			const page: string = newYear.getNewYearNoticeHtml(webview, html.getNonce(), extensionPath);
-			for (const text of ['NEWYEAR2027', '40% off', 'data-command="copyCode"', 'data-command="seeOffer"', 'Monthly', '$5.40', '$9', 'Yearly', '$57', '$95', 'Lifetime', '$299.40', '$499', 'until Jan 31, 23:00 UTC', 'first payment of a new plan', 'class="deck"', 'mock-ui']) {
+			for (const text of ['NEWYEAR2027', '40% off', 'data-command="copyCode"', 'data-command="seeOffer"', 'Monthly', '$5.40', '$9', 'Yearly', '$57', '$95', 'Lifetime', '$299.40', '$499', 'until Jan 31, 23:00 UTC', 'first payment of a new plan', 'New in DevWorkspace Pro', 'And more']) {
 				assert.ok(page.includes(text), `page misses ${text}`);
 			}
 			assert.strictEqual((page.match(/data-command="seeOffer"/g) || []).length, 1, 'one button');
+			// The same feature deck and strip as the DevWorkspace Pro showcase.
+			const showcase = devWorkSpaceProHtml(html.getNonce(), false);
+			assert.deepStrictEqual(deckTitles(page), ['AI sessions', 'Scratchpad', 'Git Changes', 'File editor', 'GitHub and Focus Pad to AI', 'Voice-to-Text']);
+			assert.deepStrictEqual(deckTitles(page), deckTitles(showcase));
+			assertOneWindowPerItem(page);
 			assert.strictEqual(newYear.NEW_YEAR_URL, 'https://devworkspacepro.com/?ref=ide#pricing');
 		});
 
