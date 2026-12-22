@@ -1,0 +1,14 @@
+/* DevWorkspace Pro New Year page. Loads after notice.css and uses its deck, keys, button and coupon. */
+.ny h1 { font-size: clamp(40px, 4.3vw, 56px); }
+.ny .ny-pct { color: var(--accent); }
+.ny .h1-soft { white-space: nowrap; }
+.ny .lead { margin-bottom: 22px; }
+.ny .coupon { margin-top: 0; }
+.ny-prices { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 16px 0 24px; list-style: none; font-size: 14px; color: var(--muted); }
+.ny-prices b { margin-left: 2px; font-weight: 600; color: var(--title); }
+.ny-prices s { opacity: 0.8; }
+.ny-ends { margin-top: 14px; font-size: 13.5px; color: var(--muted); }
+
+@media (max-width: 900px) {
+	.ny-prices { justify-content: center; }
+}

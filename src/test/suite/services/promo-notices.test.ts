@@ -854,11 +854,12 @@ describe('Promo notices', function () {
 			assert.strictEqual(blackFriday.BLACK_FRIDAY_URL, 'https://devworkspacepro.com/black-friday?ref=ide');
 		});
 
-		it('the New Year page shows the code, the percent, the end time, the three plans and the offer button', () => {
+		it('the New Year page shows the code, the percent, the end time, the three plans, the offer button and the app deck', () => {
 			const page: string = newYear.getNewYearNoticeHtml(webview, html.getNonce(), extensionPath);
-			for (const text of ['NEWYEAR2027', '40% off', 'data-command="copyCode"', 'data-command="seeOffer"', 'Monthly', '$5.40', '$9', 'Then $9 a month', 'Yearly', '$57', 'Then $95 a year', 'Lifetime', '$299.40', '$499', 'until Jan 31, 23:00 UTC']) {
+			for (const text of ['NEWYEAR2027', '40% off', 'data-command="copyCode"', 'data-command="seeOffer"', 'Monthly', '$5.40', '$9', 'Yearly', '$57', '$95', 'Lifetime', '$299.40', '$499', 'until Jan 31, 23:00 UTC', 'first payment of a new plan', 'class="deck"', 'mock-ui']) {
 				assert.ok(page.includes(text), `page misses ${text}`);
 			}
+			assert.strictEqual((page.match(/data-command="seeOffer"/g) || []).length, 1, 'one button');
 			assert.strictEqual(newYear.NEW_YEAR_URL, 'https://devworkspacepro.com/?ref=ide#pricing');
 		});
 
@@ -870,7 +871,7 @@ describe('Promo notices', function () {
 		});
 
 		it('notice styles use no linear gradients or gradient text, and glass only on the v4 numeral', () => {
-			for (const file of ['v4/notice.css', 'devworkspacepro/notice.css', 'devworkspacepro/terminal.css', 'devworkspacepro/black-friday.css']) {
+			for (const file of ['v4/notice.css', 'devworkspacepro/notice.css', 'devworkspacepro/terminal.css', 'devworkspacepro/black-friday.css', 'devworkspacepro/new-year.css']) {
 				const css = fs.readFileSync(path.join(extensionPath, 'resources/notices', file), 'utf8');
 				assert.ok(!/(linear|conic)-gradient\(|background-clip:\s*text/i.test(css), `${file} uses a gradient`);
 				for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
