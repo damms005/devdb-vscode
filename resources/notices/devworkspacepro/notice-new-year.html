@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta http-equiv="Content-Security-Policy" content="{{csp}}">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>New Year deal: {{percentOff}}% off DevWorkspace Pro</title>
+	<link rel="stylesheet" href="{{asset:devworkspacepro/notice.css}}">
+	<link rel="stylesheet" href="{{asset:devworkspacepro/black-friday.css}}">
+</head>
+<body>
+	<button class="close" data-command="close" aria-label="Close">
+		<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+	</button>
+
+	<main class="banner bf">
+		<section class="hero">
+			<div class="copy">
+				<p class="label">New Year 2027 · DevWorkspace Pro</p>
+				<h1>{{percentOff}}% off<br><span class="h1-soft">DevWorkspace Pro.</span></h1>
+				<p class="lead">DevWorkspace Pro is a desktop app that keeps your files, Git, GitHub, AI agents, terminal and runtimes in one place. It runs your DDEV, Docker Compose and Laravel Sail projects, and it sends a failed GitHub Actions run to Claude Code, Codex or OpenCode in two clicks.</p>
+				<div class="actions">
+					<button class="btn" data-command="seeOffer">See the offer</button>
+				</div>
+				<div class="offer">
+					<p>It is <strong class="offer-pct">{{percentOff}}% off</strong> for the New Year with this code. Type it at checkout.</p>
+					<div class="coupon"><span class="coupon-sheen" aria-hidden="true"></span><span class="coupon-label">Code</span><code class="coupon-code">{{discountCode}}</code><button class="coupon-copy" data-command="copyCode" data-done="✓ Copied" aria-label="Copy code {{discountCode}}">Copy</button></div>
+					<p class="bf-ends">The code works until {{endsAt}}. New purchases only.</p>
+				</div>
+			</div>
+
+			<div class="bf-plans" aria-label="New Year prices">
+				<article class="bf-plan">
+					<h2 class="bf-plan-name">Monthly</h2>
+					<p class="bf-price"><span class="bf-sale">{{monthlySale}}</span><s class="bf-list">{{monthlyList}}</s></p>
+					<p class="bf-term">For the first month. Then {{monthlyList}} a month.</p>
+				</article>
+				<article class="bf-plan">
+					<h2 class="bf-plan-name">Yearly</h2>
+					<p class="bf-price"><span class="bf-sale">{{yearlySale}}</span><s class="bf-list">{{yearlyList}}</s></p>
+					<p class="bf-term">For the first year. Then {{yearlyList}} a year.</p>
+				</article>
+				<article class="bf-plan">
+					<h2 class="bf-plan-name">Lifetime</h2>
+					<p class="bf-price"><span class="bf-sale">{{lifetimeSale}}</span><s class="bf-list">{{lifetimeList}}</s></p>
+					<p class="bf-term">Paid once. No renewal.</p>
+				</article>
+			</div>
+		</section>
+	</main>
+
+	<script nonce="{{nonce}}" src="{{asset:notice.js}}"></script>
+</body>
+</html>

@@ -64,15 +64,22 @@ const recommendation = require('../../../services/devworkspacepro-recommendation
 const ddevDetection = require('../../../services/ddev-detection-service');
 const devWorkspaceProDetection = require('../../../services/devworkspacepro-detection-service');
 const blackFriday = require('../../../services/devworkspacepro-black-friday-notice-service');
+const newYear = require('../../../services/devworkspacepro-new-year-notice-service');
 
 /** Dates around the old 2026-12-25 opt-out date: the full pages ignore opt-outs on both sides. */
 const BEFORE_DEC_25 = new Date(2026, 11, 24, 23, 59);
 const AFTER_DEC_25 = new Date(2026, 11, 25, 0, 0);
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Welcome tests that are not about the Black Friday page start as users who saw it. */
-const SAW_BLACK_FRIDAY = { [blackFriday.BLACK_FRIDAY_CONTENT_VERSION_KEY]: blackFriday.BLACK_FRIDAY_CONTENT_VERSION };
+/** Welcome tests that are not about a deal page start as users who saw the Black Friday and New Year pages. */
+const SAW_BLACK_FRIDAY = {
+	[blackFriday.BLACK_FRIDAY_CONTENT_VERSION_KEY]: blackFriday.BLACK_FRIDAY_CONTENT_VERSION,
+	[newYear.NEW_YEAR_CONTENT_VERSION_KEY]: newYear.NEW_YEAR_CONTENT_VERSION,
+};
+const SAW_NEW_YEAR = { [newYear.NEW_YEAR_CONTENT_VERSION_KEY]: newYear.NEW_YEAR_CONTENT_VERSION };
 /** A time during the Black Friday offer. */
 const DURING_BLACK_FRIDAY = new Date(Date.UTC(2026, 10, 26, 9, 0));
+/** A time during the New Year deal, after Black Friday. */
+const DURING_NEW_YEAR = new Date(Date.UTC(2026, 11, 28, 9, 0));
 
 function makeFakeContext(initial: Record<string, any> = {}) {
 	const store = new Map<string, any>(Object.entries(initial));
@@ -445,7 +452,7 @@ describe('Promo notices', function () {
 
 		it('welcome: Black Friday first and alone, then DevDb v4, then the PHP showcase 7 days later', async () => {
 			const root = makePhpWorkspace();
-			const context = makeFakeContext({ 'devdb-version': '3.1.0' });
+			const context = makeFakeContext({ 'devdb-version': '3.1.0', ...SAW_NEW_YEAR });
 			const launch = async (now: Date) => {
 				createdPanels.length = 0;
 				await welcome.showWelcomeMessage(context, false, now);
@@ -458,6 +465,70 @@ describe('Promo notices', function () {
 			assert.deepStrictEqual(await launch(DURING_BLACK_FRIDAY), [], 'too soon after the DevDb v4 notice');
 			assert.deepStrictEqual(await launch(new Date(DURING_BLACK_FRIDAY.getTime() + 7 * DAY_MS)), ['devworkspacepro-php-notice']);
 			fs.rmSync(root, { recursive: true, force: true });
+		});
+	});
+
+	describe('DevWorkspace Pro New Year page', () => {
+		const sawBlackFriday = () => makeFakeContext({ [blackFriday.BLACK_FRIDAY_CONTENT_VERSION_KEY]: blackFriday.BLACK_FRIDAY_CONTENT_VERSION });
+
+		it('shows once per user in every workspace type, also to users who saw the Black Friday page', async () => {
+			for (const makeRoot of [undefined, makeDdevWorkspace, makePhpWorkspace, makeGitWorkspace]) {
+				const root = makeRoot?.();
+				const context = sawBlackFriday();
+				assert.strictEqual(await newYear.showNewYearNotice(context, { now: DURING_NEW_YEAR }), true, makeRoot?.name ?? 'no folder');
+				assert.strictEqual(context.store.get(newYear.NEW_YEAR_CONTENT_VERSION_KEY), newYear.NEW_YEAR_CONTENT_VERSION);
+				assert.strictEqual(await newYear.showNewYearNotice(context, { now: DURING_NEW_YEAR }), false, 'once only');
+				if (root) fs.rmSync(root, { recursive: true, force: true });
+			}
+			await flushTimers();
+			assert.deepStrictEqual(createdPanels, Array(4).fill(newYear.NEW_YEAR_VIEW_TYPE));
+		});
+
+		it('never shows from the end time in NEW_YEAR_DEAL (Jan 31, 23:00 UTC placeholder)', async () => {
+			assert.strictEqual(newYear.NEW_YEAR_DEAL.endsAt, Date.UTC(2027, 0, 31, 23, 0));
+			assert.ok(newYear.shouldShowNewYearNotice(makeFakeContext(), new Date(newYear.NEW_YEAR_DEAL.endsAt - 60 * 1000)));
+			const context = makeFakeContext();
+			assert.strictEqual(await newYear.showNewYearNotice(context, { now: new Date(newYear.NEW_YEAR_DEAL.endsAt) }), false);
+			assert.strictEqual(context.store.size, 0);
+		});
+
+		it('Devdb.showProNotices off, or another full page this launch: no show, and it stays pending', async () => {
+			const context = makeFakeContext();
+			settings.showProNotices = false;
+			assert.strictEqual(await newYear.showNewYearNotice(context, { now: DURING_NEW_YEAR }), false);
+			delete settings.showProNotices;
+			assert.strictEqual(await newYear.showNewYearNotice(context, { now: DURING_NEW_YEAR, fullPagePromoShownThisLaunch: true }), false);
+			assert.strictEqual(context.store.size, 0);
+			await flushTimers();
+			assert.deepStrictEqual(createdPanels, []);
+		});
+
+		it('welcome: New Year first and alone, then DevDb v4', async () => {
+			const root = makePhpWorkspace();
+			const context = makeFakeContext({ 'devdb-version': '3.1.0' });
+			const launch = async () => {
+				createdPanels.length = 0;
+				await welcome.showWelcomeMessage(context, false, DURING_NEW_YEAR);
+				await flushTimers();
+				return [...createdPanels];
+			};
+
+			assert.deepStrictEqual(await launch(), [newYear.NEW_YEAR_VIEW_TYPE]);
+			assert.deepStrictEqual(await launch(), ['devdb-new-datastores-notice']);
+			fs.rmSync(root, { recursive: true, force: true });
+		});
+
+		it('welcome during Black Friday: Black Friday first, New Year on the next start', async () => {
+			const context = makeFakeContext({ 'devdb-version': '3.1.0' });
+			const launch = async () => {
+				createdPanels.length = 0;
+				await welcome.showWelcomeMessage(context, false, DURING_BLACK_FRIDAY);
+				await flushTimers();
+				return [...createdPanels];
+			};
+
+			assert.deepStrictEqual(await launch(), [blackFriday.BLACK_FRIDAY_VIEW_TYPE]);
+			assert.deepStrictEqual(await launch(), [newYear.NEW_YEAR_VIEW_TYPE]);
 		});
 	});
 
@@ -670,6 +741,7 @@ describe('Promo notices', function () {
 			['devworkspacepro (PHP)', (nonce: string) => devWorkSpaceProHtml(nonce, false, 'php')],
 			['devworkspacepro (any project)', (nonce: string) => devWorkSpaceProHtml(nonce, false, 'any-project')],
 			['devworkspacepro (Black Friday)', (nonce: string) => blackFriday.getBlackFridayNoticeHtml(webview, nonce, extensionPath)],
+			['devworkspacepro (New Year)', (nonce: string) => newYear.getNewYearNoticeHtml(webview, nonce, extensionPath)],
 		] as const) {
 			it(`${name} notice has a strict CSP, no inline handlers or styles, and only local assets that exist`, () => {
 				const nonce = html.getNonce();
@@ -780,6 +852,21 @@ describe('Promo notices', function () {
 				assert.ok(page.includes(text), `page misses ${text}`);
 			}
 			assert.strictEqual(blackFriday.BLACK_FRIDAY_URL, 'https://devworkspacepro.com/black-friday?ref=ide');
+		});
+
+		it('the New Year page shows the code, the percent, the end time, the three plans and the offer button', () => {
+			const page: string = newYear.getNewYearNoticeHtml(webview, html.getNonce(), extensionPath);
+			for (const text of ['NEWYEAR2027', '40% off', 'data-command="copyCode"', 'data-command="seeOffer"', 'Monthly', '$5.40', '$9', 'Then $9 a month', 'Yearly', '$57', 'Then $95 a year', 'Lifetime', '$299.40', '$499', 'until Jan 31, 23:00 UTC']) {
+				assert.ok(page.includes(text), `page misses ${text}`);
+			}
+			assert.strictEqual(newYear.NEW_YEAR_URL, 'https://devworkspacepro.com/?ref=ide#pricing');
+		});
+
+		it('New Year prices and end time follow NEW_YEAR_DEAL', () => {
+			assert.strictEqual(newYear.formatUsd(9 * 0.75), '$6.75');
+			assert.strictEqual(newYear.formatUsd(100), '$100');
+			assert.strictEqual(newYear.formatUsd(499 * 0.7), '$349.30');
+			assert.strictEqual(newYear.formatEndsAt(Date.UTC(2027, 1, 5, 7, 30)), 'Feb 5, 07:30 UTC');
 		});
 
 		it('notice styles use no linear gradients or gradient text, and glass only on the v4 numeral', () => {

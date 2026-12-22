@@ -1,4 +1,4 @@
-/* DevWorkspace Pro Black Friday page. Loads after notice.css and uses its colors, type, button and coupon. */
+/* DevWorkspace Pro Black Friday and New Year pages. Load after notice.css and use its colors, type, button and coupon. */
 .bf .hero { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 56px; }
 .bf .lead { max-width: 520px; }
 .bf-ends { margin-top: 12px; }

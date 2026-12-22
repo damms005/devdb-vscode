@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { ExtensionConstants } from "../constants";
 import { compareVersions } from './version';
 import { showBlackFridayNotice } from './devworkspacepro-black-friday-notice-service';
+import { showNewYearNotice } from './devworkspacepro-new-year-notice-service';
 import { showDevWorkspaceProNoticeForDdevWorkspaces, showDevWorkspaceProNoticeForOtherWorkspaces } from './devworkspacepro-notification-service';
 import { isNoticeReleaseLine, showNewDatastoresNotice, userWantsFewerNotifications } from './new-datastores-notification-service';
 import { userWantsProNotices } from './notice-opt-outs';
@@ -20,10 +21,12 @@ export async function showWelcomeMessage(context: vscode.ExtensionContext, hasLi
 	const isVersionUpdate = !isNewInstall && !!currentVersion && currentVersion !== previousVersion
 		&& isUpdate(previousVersion, currentVersion);
 
-	// Max one full-page promo per launch, in this order: DevWorkspace Pro Black Friday (until Dec 9), DevDb v4,
-	// then the DevWorkspace Pro showcase for DDEV projects, then the one for PHP or other code projects without
-	// DDEV (7 days later). Licensed users get a toast for DevDb v4, so a showcase can still show on that launch.
+	// Max one full-page promo per launch, in this order: DevWorkspace Pro Black Friday (until Dec 9), DevWorkspace Pro
+	// New Year deal (until its end date), DevDb v4, then the DevWorkspace Pro showcase for DDEV projects, then the one
+	// for PHP or other code projects without DDEV (7 days later). Licensed users get a toast for DevDb v4, so a
+	// showcase can still show on that launch.
 	let fullPagePromoShownThisLaunch = await showBlackFridayNotice(context, { now });
+	fullPagePromoShownThisLaunch = await showNewYearNotice(context, { fullPagePromoShownThisLaunch, now }) || fullPagePromoShownThisLaunch;
 	const launchNotice = currentVersion ? await showNewDatastoresNotice(context, currentVersion, { hasLicense, fullPagePromoShownThisLaunch, now }) : 'none';
 	fullPagePromoShownThisLaunch = launchNotice === 'webview' || fullPagePromoShownThisLaunch;
 	fullPagePromoShownThisLaunch = await showDevWorkspaceProNoticeForDdevWorkspaces(context, isNewInstall, { fullPagePromoShownThisLaunch, now }) || fullPagePromoShownThisLaunch;

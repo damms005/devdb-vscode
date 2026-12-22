@@ -1,3 +1,9 @@
+## Unreleased
+
+### Added
+
+- DevWorkspace Pro New Year deal full page: 40% off Monthly, Yearly and Lifetime with code `NEWYEAR2027`. It shows once in all workspaces, until Jan 31, 23:00 UTC, and never on the same start as another full page. Users who saw the Black Friday page see it too.
+
 ## 4.0.2
 
 ### Added
