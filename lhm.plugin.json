@@ -1,0 +1,65 @@
+{
+  "author": "damms005",
+  "authorUrl": "https://github.com/damms005",
+  "description": "MCP server built into the DevDb VS Code extension. Lists tables, reads table schemas and runs queries on the database that DevDb finds for your project. Localhost only, with a token, read-only unless you turn on Devdb.mcp.allowWrites. Needs VS Code (or Cursor, Windsurf) with DevDb open on the project.",
+  "homepage": "https://docs.devdbpro.com/mcp.html",
+  "icon": "https://raw.githubusercontent.com/damms005/devdb-vscode/main/resources/devdb-128x128.png",
+  "identifier": "damms005-devdb-vscode",
+  "name": "DevDb",
+  "prompts": [],
+  "resources": [],
+  "tags": ["database", "mcp", "sql", "mysql", "postgresql", "sqlite", "laravel"],
+  "tools": [
+    {
+      "name": "get-tables",
+      "title": "Get tables",
+      "description": "Get list of tables in database",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectRoot": { "type": "string", "description": "Absolute path to the root of the project. e.g. /Users/path/to/project" }
+        },
+        "required": ["projectRoot"]
+      }
+    },
+    {
+      "name": "get-schema",
+      "title": "Get table schema",
+      "description": "Get schema for specified table",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectRoot": { "type": "string", "description": "Absolute path to the root of the project. e.g. /Users/path/to/project" },
+          "table": { "type": "string", "description": "Name of the table to get schema for" }
+        },
+        "required": ["projectRoot", "table"]
+      }
+    },
+    {
+      "name": "get-database-type",
+      "title": "Get database type",
+      "description": "Get database type to determine SQL syntax",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectRoot": { "type": "string", "description": "Absolute path to the root of the project. e.g. /Users/path/to/project" }
+        },
+        "required": ["projectRoot"]
+      }
+    },
+    {
+      "name": "run-query",
+      "title": "Run a query",
+      "description": "Run a read-only query (SQL, or a Redis command for Redis). Writes are blocked unless the user enables Devdb.mcp.allowWrites.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectRoot": { "type": "string", "description": "Absolute path to the root of the project. e.g. /Users/path/to/project" },
+          "query": { "type": "string", "description": "SQL query to run" }
+        },
+        "required": ["projectRoot", "query"]
+      }
+    }
+  ],
+  "version": "4.0.3"
+}

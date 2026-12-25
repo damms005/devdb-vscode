@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.damms005/devdb",
+  "title": "DevDb",
+  "description": "Lists tables, reads schemas and runs queries on the database DevDb finds in your VS Code project.",
+  "websiteUrl": "https://docs.devdbpro.com/mcp.html",
+  "repository": {
+    "url": "https://github.com/damms005/devdb-vscode",
+    "source": "github",
+    "id": "677133822",
+    "subfolder": "src/services/mcp"
+  },
+  "version": "4.0.3",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/damms005/devdb-vscode/main/resources/devdb-128x128.png",
+      "mimeType": "image/png",
+      "sizes": ["128x128"]
+    }
+  ]
+}
