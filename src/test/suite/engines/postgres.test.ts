@@ -341,6 +341,28 @@ describe('PostgreSQL Tests', () => {
 			assert.strictEqual(result.rows[0].total, 1);
 		});
 
+		it('should refuse server file and SQL text functions in read-only mode, also with a quoted name', async () => {
+			for (const query of [
+				"SELECT pg_read_file('PG_VERSION')",
+				`SELECT "pg_read_file"('PG_VERSION')`,
+				`SELECT pg_catalog."pg_read_file" /* c */ ('PG_VERSION')`,
+				`SELECT "pg_reload_conf"()`,
+				"SELECT query_to_xml('select pg_read_file(''PG_VERSION'')', true, false, '')",
+			]) {
+				await assert.rejects(engine.rawQuery(query, { readOnly: true }), /Read-only mode/, query);
+			}
+			await assert.rejects(engine.rawQuery(`SELECT U&"\\0070g_read_file"('PG_VERSION')`, { readOnly: true }), /Unicode escapes/);
+
+			const rows = await engine.rawQuery(`SELECT "count"("id") AS "pg_read_file" FROM "users" WHERE "id" IN (1, 2)`, { readOnly: true });
+			assert.strictEqual(Number(rows[0].pg_read_file), 0);
+		});
+
+		it('should let a person run SQL text functions in the SQL Editor', async () => {
+			const rows = await engine.rawQuery("SELECT query_to_xml('select 7 AS n', true, false, '')::text AS x", { readOnly: true, typedByUser: true });
+			assert.ok(rows[0].x.includes('<n>7</n>'));
+			await assert.rejects(engine.rawQuery(`SELECT "pg_reload_conf"()`, { readOnly: true, typedByUser: true }), /Read-only mode/);
+		});
+
 		it('should return undefined for getVersion', async () => {
 			const version = await engine.getVersion();
 			assert.strictEqual(version, undefined);

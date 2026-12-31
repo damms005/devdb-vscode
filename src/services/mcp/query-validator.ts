@@ -16,23 +16,31 @@ export type QueryValidationOptions = {
 	allowWrites?: boolean;
 };
 
+type BlockedPattern = {
+	pattern: RegExp;
+	label: string;
+	/** Does not match quoted names, because they are also common table names: `INSERT INTO "file" (...)`. */
+	unquotedOnly?: boolean;
+};
+
 /** Always blocked for every SQL engine, also when writes are allowed. */
-const SQL_ALWAYS_BLOCKED: { pattern: RegExp, label: string }[] = [
+const SQL_ALWAYS_BLOCKED: BlockedPattern[] = [
 	{ pattern: /^DROP\s+(DATABASE|SCHEMA)\b/i, label: 'DROP DATABASE/SCHEMA' },
 	{ pattern: /^TRUNCATE\b/i, label: 'TRUNCATE' },
 	// Postgres
 	{ pattern: /^COPY\b/i, label: 'COPY' },
 	{ pattern: /\bPROGRAM\s*'/i, label: 'COPY ... PROGRAM' },
-	{ pattern: /\bpg_(read_file|read_binary_file|ls_dir|stat_file|write_file)\s*\(/i, label: 'server file access function' },
+	{ pattern: /\bpg_(read_file|read_binary_file|stat_file|write_file|ls_\w+|file_\w+)\s*\(/i, label: 'server file access function' },
 	{ pattern: /\blo_(import|export|from_bytea|put)\s*\(/i, label: 'large object function' },
 	{ pattern: /\bdblink\w*\s*\(/i, label: 'dblink' },
+	{ pattern: /\b(query_to_xml\w*|cursor_to_xml\w*|ts_stat|ts_rewrite|crosstab\w*|connectby|xpath_table)\s*\(/i, label: 'function that runs SQL text' },
 	// MySQL / MariaDB
 	{ pattern: /\bLOAD_FILE\s*\(/i, label: 'server file access function' },
 	// ClickHouse
 	{ pattern: /^SYSTEM\b/i, label: 'SYSTEM' },
 	{ pattern: /^KILL\b/i, label: 'KILL' },
 	{ pattern: /\bINSERT\s+INTO\s+(TABLE\s+)?FUNCTION\b/i, label: 'INSERT INTO FUNCTION' },
-	{ pattern: /\b(file|url|s3|s3Cluster|remote|remoteSecure|hdfs|mysql|postgresql|jdbc|odbc|azureBlobStorage|gcs)\s*\(/i, label: 'table function' },
+	{ pattern: /\b(file|url|s3|s3Cluster|remote|remoteSecure|hdfs|mysql|postgresql|jdbc|odbc|azureBlobStorage|gcs)\s*\(/i, label: 'table function', unquotedOnly: true },
 	// DuckDB (and generic)
 	{ pattern: /^(ATTACH|DETACH|INSTALL|FORCE\s+INSTALL|LOAD|SET|RESET|PRAGMA|EXPORT|IMPORT)\b/i, label: 'engine configuration statement' },
 	{ pattern: /\b(read_text|read_blob|read_csv\w*|read_json\w*|read_ndjson\w*|read_parquet|parquet_scan)\s*\(/i, label: 'file read function' },
@@ -42,11 +50,16 @@ const SQL_ALWAYS_BLOCKED: { pattern: RegExp, label: string }[] = [
 const SQLITE_FAMILY = new Set(['sqlite', 'd1', 'libsql']);
 
 /** Always blocked for SQLite-dialect engines, also when writes are allowed. */
-const SQLITE_ALWAYS_BLOCKED: { pattern: RegExp, label: string }[] = [
+const SQLITE_ALWAYS_BLOCKED: BlockedPattern[] = [
 	{ pattern: /^VACUUM\b/i, label: 'VACUUM' },
 	{ pattern: /^REINDEX\b/i, label: 'REINDEX' },
-	{ pattern: /\b(load_extension|readfile|writefile|edit|fts3_tokenizer)\s*\(/i, label: 'file or extension function' },
+	{ pattern: /\b(load_extension|readfile|writefile|edit|fts3_tokenizer)\s*\(/i, label: 'file or extension function', unquotedOnly: true },
 	{ pattern: /\b_cf_\w+/i, label: 'Cloudflare internal table' },
+];
+
+/** Always blocked for Postgres, also when writes are allowed. */
+const POSTGRES_ALWAYS_BLOCKED: BlockedPattern[] = [
+	{ pattern: /\bU&"/i, label: 'a name with Unicode escapes' },
 ];
 
 /** Blocked when writes are disallowed; flagged destructive when they are allowed. */
@@ -107,12 +120,15 @@ for (const hashComments of [true, false]) {
 	}
 }
 
-const DOLLAR_TAG = /^\$[A-Za-z_]*\$/;
+const DOLLAR_TAG = /^\$([A-Za-z_\u0080-\uffff][\w\u0080-\uffff]*)?\$/;
+
+/** Start of a comment that MySQL (`/*!`) or MariaDB (`/*M!`) runs as code, with its optional version number. */
+const EXECUTABLE_COMMENT = /^\/\*M?!\d*/;
 
 /**
  * Removes SQL comments (block, `--`, `#`) and blanks the content of single-quoted and
- * dollar-quoted string literals, so that patterns only match code. MySQL executable comments
- * (`/*! ... *\/`) keep their content because MySQL runs it.
+ * dollar-quoted string literals, so that patterns only match code. MySQL and MariaDB executable
+ * comments (`/*! ... *\/`, `/*M! ... *\/`) keep their content because the server runs it.
  */
 export function normalizeSql(query: string, mode: LexerMode = { hashComments: true, backslashEscapes: true, dollarQuotes: true }): string {
 	let out = '';
@@ -131,10 +147,11 @@ export function normalizeSql(query: string, mode: LexerMode = { hashComments: tr
 			out += `'${' '.repeat(Math.max(0, end - i - 2))}'`;
 			i = end;
 		} else if (ch === '/' && next === '*') {
-			if (query[i + 2] === '!') {
-				// MySQL executable comment: keep the body
+			const executable = query.slice(i, i + 16).match(EXECUTABLE_COMMENT);
+			if (executable) {
+				// keep the body
 				out += ' ';
-				i += 3;
+				i += executable[0].length;
 				continue;
 			}
 			const close = query.indexOf('*/', i + 2);
@@ -271,6 +288,16 @@ function validateDynamodb(query: string, allowWrites: boolean): QueryValidationR
 	return { allowed: true, destructive: true, warning: `Warning: ${keyword} writes data` };
 }
 
+function alwaysBlockedFor(engineType?: string): BlockedPattern[] {
+	if (engineType && SQLITE_FAMILY.has(engineType)) {
+		return [...SQL_ALWAYS_BLOCKED, ...SQLITE_ALWAYS_BLOCKED];
+	}
+	if (!engineType || engineType === 'postgres') {
+		return [...SQL_ALWAYS_BLOCKED, ...POSTGRES_ALWAYS_BLOCKED];
+	}
+	return SQL_ALWAYS_BLOCKED;
+}
+
 function validateSqlInMode(query: string, allowWrites: boolean, mode: LexerMode, engineType?: string): QueryValidationResult {
 	const normalized = normalizeSql(query, mode);
 	if (!normalized) {
@@ -283,9 +310,10 @@ function validateSqlInMode(query: string, allowWrites: boolean, mode: LexerMode,
 
 	const code = normalized.replace(/[\s;]+$/, '');
 
-	const alwaysBlocked = engineType && SQLITE_FAMILY.has(engineType) ? [...SQL_ALWAYS_BLOCKED, ...SQLITE_ALWAYS_BLOCKED] : SQL_ALWAYS_BLOCKED;
-	for (const { pattern, label } of alwaysBlocked) {
-		if (pattern.test(code)) {
+	// "pg_read_file"(...) and `LOAD_FILE`(...) call the same functions as the plain names
+	const unquotedCalls = code.replace(/["`](?=\s*\()/g, '');
+	for (const { pattern, label, unquotedOnly } of alwaysBlockedFor(engineType)) {
+		if (pattern.test(unquotedOnly ? code : unquotedCalls)) {
 			return { allowed: false, warning: `Query blocked: ${label} is not allowed via MCP` };
 		}
 	}

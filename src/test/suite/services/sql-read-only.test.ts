@@ -58,6 +58,40 @@ describe('Read-only SQL guard', () => {
 			assert.doesNotThrow(() => assertReadOnlySql("SELECT 'INTO OUTFILE'", 'mysql', SELECT_ONLY, denied));
 		});
 
+		it('applies denied patterns to the name of a quoted function call', () => {
+			const denied = [/\b(pg_read_file|LOAD_FILE)\s*\(/i, /\bDELETE\b/i];
+			for (const [query, dialect] of [
+				[`SELECT "pg_read_file"('x')`, 'postgres'],
+				[`SELECT pg_catalog."pg_read_file" /* c */ ('x')`, 'postgres'],
+				["SELECT `LOAD_FILE`\n('x')", 'mysql'],
+				[`SELECT "LOAD_FILE"('x')`, 'mysql'],
+			] as [string, SqlLexDialect][]) {
+				assert.throws(() => assertReadOnlySql(query, dialect, SELECT_ONLY, denied), /Read-only mode/, query);
+			}
+			for (const [query, dialect] of [
+				[`SELECT "pg_read_file", "delete", lower("name") FROM "notes" WHERE "id" IN (1)`, 'postgres'],
+				[`SELECT 'pg_read_file(', '"pg_read_file"(' FROM notes`, 'postgres'],
+				['SELECT `LOAD_FILE`, `delete` FROM `notes`', 'mysql'],
+				['SELECT [delete] FROM [notes]', 'mssql'],
+				['WITH "delete" ("id") AS (SELECT 1) SELECT "id" FROM "delete"', 'sqlite'],
+			] as [string, SqlLexDialect][]) {
+				assert.doesNotThrow(() => assertReadOnlySql(query, dialect, SELECT_ONLY, denied), query);
+			}
+		});
+
+		it('rejects MariaDB executable comments and Postgres names with Unicode escapes', () => {
+			assert.throws(() => assertReadOnlySql("SELECT 1 /*M!100000 , LOAD_FILE('x') */", 'mysql', SELECT_ONLY), /executable comments/);
+			assert.throws(() => assertReadOnlySql(`SELECT u&"\\0070g_read_file"('x')`, 'postgres', SELECT_ONLY), /Unicode escapes/);
+			assert.doesNotThrow(() => assertReadOnlySql(`SELECT U&'\\0061', a & "b" FROM t`, 'postgres', SELECT_ONLY));
+		});
+
+		it('reads Postgres names and dollar-quote tags with non-ASCII letters', () => {
+			const denied = [/\bpg_read_file\s*\(/i];
+			for (const query of ["SELECT $é$'$é$, pg_read_file('x'), $é$'$é$", "SELECT 1 AS é$$, pg_read_file('x') AS b$$"]) {
+				assert.throws(() => assertReadOnlySql(query, 'postgres', SELECT_ONLY, denied), /Read-only mode/, query);
+			}
+		});
+
 		it('rejects an empty query', () => {
 			assert.throws(() => assertReadOnlySql(' ; -- nothing', 'postgres', SELECT_ONLY), /empty/);
 		});

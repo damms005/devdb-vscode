@@ -148,6 +148,11 @@ export type RawQueryOptions = {
 	withMeta?: boolean
 	/** The caller shows errors itself, so the engine does not show an error notification. */
 	quiet?: boolean
+	/**
+	 * A person typed the code in DevDb. With `readOnly`, Postgres then accepts functions that read
+	 * server files or run SQL text, which it refuses for code from an AI agent.
+	 */
+	typedByUser?: boolean
 }
 
 export type RawQueryResultWithMeta = {

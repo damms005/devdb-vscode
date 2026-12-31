@@ -256,6 +256,15 @@ describe('MySQL Tests', () => {
 			assert.strictEqual(Number(total), 1);
 		});
 
+		it('should refuse LOAD_FILE with a quoted name and accept quoted column names', async () => {
+			for (const query of ["SELECT `LOAD_FILE`('/etc/passwd')", "SELECT `load_file` /* c */ ('/etc/passwd')", "SELECT `GET_LOCK`('x', 0)"]) {
+				await assert.rejects(engine.rawQuery(query, { readOnly: true }), /Read-only mode/, query);
+			}
+
+			const rows = await engine.rawQuery('SELECT COUNT(`id`) AS `LOAD_FILE` FROM `users` WHERE `id` IN (1, 2) AND `name` <> "LOAD_FILE(1)"', { readOnly: true });
+			assert.strictEqual(Number(rows[0].LOAD_FILE), 0);
+		});
+
 		it('should block a write that passes the keyword gate via the READ ONLY transaction', async () => {
 			await engine.connection?.raw(`INSERT INTO users (name, age) VALUES ('John', 30)`);
 

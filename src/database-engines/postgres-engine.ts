@@ -226,7 +226,8 @@ export class PostgresEngine implements DatabaseEngine {
 			return Array.isArray(result) ? result.map(entry => entry.rows) : result.rows;
 		}
 
-		assertReadOnlySql(code, 'postgres', POSTGRES_READ_ONLY_KEYWORDS, POSTGRES_READ_ONLY_DENIED_PATTERNS);
+		const deniedPatterns = options.typedByUser ? POSTGRES_READ_ONLY_DENIED_PATTERNS : [...POSTGRES_READ_ONLY_DENIED_PATTERNS, ...POSTGRES_UNTRUSTED_DENIED_PATTERNS];
+		assertReadOnlySql(code, 'postgres', POSTGRES_READ_ONLY_KEYWORDS, deniedPatterns);
 
 		return this.runReadOnly(async (trx) => {
 			const result = await trx.raw(code).options({ queryMode: 'extended' }) as any;
@@ -537,6 +538,15 @@ const POSTGRES_READ_ONLY_KEYWORDS = ['SELECT', 'WITH', 'EXPLAIN', 'SHOW', 'TABLE
  */
 const POSTGRES_READ_ONLY_DENIED_PATTERNS = [
 	/\b(lo_import|lo_export|lo_unlink|lo_from_bytea|lo_put|pg_terminate_backend|pg_cancel_backend|pg_reload_conf|pg_rotate_logfile|pg_promote|pg_switch_wal|pg_create_restore_point|pg_file_write|pg_file_rename|pg_file_unlink|pg_notify|set_config|dblink\w*|pg_advisory\w*|pg_try_advisory\w*)\s*\(/i,
+];
+
+/**
+ * Also denied for code that no person typed (see {@link RawQueryOptions}): functions that read
+ * server files, and functions that run SQL text from an argument, which these checks cannot see.
+ */
+const POSTGRES_UNTRUSTED_DENIED_PATTERNS = [
+	/\b(pg_read_file|pg_read_binary_file|pg_stat_file|pg_ls_\w+|pg_file_\w+)\s*\(/i,
+	/\b(query_to_xml\w*|cursor_to_xml\w*|ts_stat|ts_rewrite|crosstab\w*|connectby|xpath_table)\s*\(/i,
 ];
 
 /**

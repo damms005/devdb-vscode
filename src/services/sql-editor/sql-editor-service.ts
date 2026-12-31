@@ -58,7 +58,7 @@ export async function runEditorQuery(engine: DatabaseEngine, request: EditorRunR
 
 		const started = performance.now()
 		try {
-			const raw = await untilAborted(engine.rawQuery(statement.text, { readOnly: statement.kind === 'read', signal, withMeta: true, quiet: true }), signal)
+			const raw = await untilAborted(engine.rawQuery(statement.text, { readOnly: statement.kind === 'read', signal, withMeta: true, quiet: true, typedByUser: true }), signal)
 			results.push(toEditorResult(raw, statement.text, Math.round(performance.now() - started)))
 		} catch (error) {
 			const message = signal?.aborted ? 'Query cancelled' : errorText(error)

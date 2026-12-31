@@ -133,6 +133,59 @@ describe('Query Validator', () => {
 			assert.strictEqual(validateQuery("SELECT 'LOAD_FILE(x)' AS note", 'mysql').allowed, true);
 		});
 
+		it('blocks server file functions with a quoted name', () => {
+			for (const query of [
+				`SELECT "pg_read_file"('/etc/passwd')`,
+				`SELECT pg_catalog."pg_read_binary_file" /* c */ ('/etc/passwd')`,
+				`SELECT * FROM "pg_ls_dir"\n('/etc')`,
+				`SELECT "lo_import"('/etc/passwd')`,
+				`SELECT U&"\\0070g_read_file"('/etc/passwd')`,
+			]) {
+				assert.strictEqual(validateQuery(query, 'postgres').allowed, false, query);
+				assert.strictEqual(validateQuery(query, 'postgres', writes).allowed, false, query);
+			}
+			for (const query of ["SELECT `LOAD_FILE`('/etc/passwd')", "SELECT `load_file` /* c */ ('/etc/passwd')", `SELECT "LOAD_FILE"('/etc/passwd')`, "SELECT 1 /*M!100000 , LOAD_FILE('/etc/passwd') */", "SELECT /*!50000LOAD_FILE('/etc/passwd')*/"]) {
+				assert.strictEqual(validateQuery(query, 'mysql2').allowed, false, query);
+				assert.strictEqual(validateQuery(query, 'mysql2', writes).allowed, false, query);
+			}
+		});
+
+		it('blocks Postgres functions that list server files or run SQL text', () => {
+			for (const query of [
+				'SELECT * FROM pg_ls_logdir()',
+				"SELECT pg_file_read('x', 0, 9)",
+				"SELECT query_to_xml('select 1', true, false, '')",
+				`SELECT "query_to_xml_and_xmlschema"('select 1', true, false, '')`,
+				"SELECT * FROM ts_stat('select 1')",
+				"SELECT * FROM crosstab('select 1') AS t(a int)",
+			]) {
+				assert.strictEqual(validateQuery(query, 'postgres').allowed, false, query);
+			}
+		});
+
+		it('does not let a dollar-quote tag hide a function call', () => {
+			for (const tag of ['$a1$', '$é$']) {
+				assert.strictEqual(validateQuery(`SELECT ${tag}'${tag}, pg_read_file('/etc/passwd'), ${tag}'${tag}`, 'postgres').allowed, false, tag);
+			}
+		});
+
+		it('allows quoted names that are not calls of a blocked function', () => {
+			for (const query of [
+				'SELECT "id", "file", "url" FROM "users" WHERE "id" IN (1, 2)',
+				'SELECT "pg_read_file" FROM "notes"',
+				'SELECT count("LOAD_FILE") FROM "notes"',
+				'SELECT "lower"("name") FROM "public"."users"',
+				'WITH "file" ("id") AS (SELECT 1) SELECT "id" FROM "file"',
+				`SELECT 'query_to_xml(1)' AS note`,
+			]) {
+				assert.deepStrictEqual(validateQuery(query, 'postgres'), { allowed: true }, query);
+			}
+			for (const query of ['SELECT `id`, `LOAD_FILE` FROM `users` WHERE `id` IN (1, 2)', 'SELECT u&"1" FROM `users`']) {
+				assert.deepStrictEqual(validateQuery(query, 'mysql2'), { allowed: true }, query);
+			}
+			assert.strictEqual(validateQuery('INSERT INTO "file" ("name") VALUES (1)', 'postgres', writes).allowed, true);
+		});
+
 		it('blocks ClickHouse KILL and table functions', () => {
 			assert.strictEqual(validateQuery('KILL QUERY WHERE 1', 'clickhouse', writes).allowed, false);
 			assert.strictEqual(validateQuery("SELECT * FROM url('http://x', CSV)", 'clickhouse', writes).allowed, false);

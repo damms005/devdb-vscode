@@ -230,11 +230,14 @@ export type SqlLexDialect = 'postgres' | 'mysql' | 'sqlite' | 'mssql'
  * Replaces comments with a space, string literals with `''` and quoted identifiers with
  * `""`, following the quoting rules of the dialect. The result is safe for keyword and
  * statement-separator checks: `/**\/DROP`, `-- c\nTRUNCATE` and `';'` can no longer hide
- * or fake SQL. Throws on an unterminated literal or comment, and on MySQL executable
- * comments (`/*! ... *\/`), which the server runs as SQL.
+ * or fake SQL. In Postgres and MySQL, a quoted name before a `(` is a function call, so it
+ * stays in the result without its quotes. Throws on an unterminated literal or comment, on
+ * MySQL and MariaDB executable comments (`/*! ... *\/`, `/*M! ... *\/`), which the server
+ * runs as SQL, and on Postgres `U&"..."` names, which can spell any name with escapes.
  */
 export function stripSqlCommentsAndLiterals(sql: string, dialect: SqlLexDialect): string {
-	const isIdentifierChar = (ch: string | undefined) => !!ch && /[A-Za-z0-9_$]/.test(ch)
+	const isIdentifierChar = (ch: string | undefined) => !!ch && /[A-Za-z0-9_$\u0080-\uffff]/.test(ch)
+	const quotedNamesCanCall = dialect === 'postgres' || dialect === 'mysql'
 	let out = ''
 	let i = 0
 	const length = sql.length
@@ -260,6 +263,12 @@ export function stripSqlCommentsAndLiterals(sql: string, dialect: SqlLexDialect)
 		throw new Error('Unterminated quoted string or identifier in query')
 	}
 
+	/** The plain name in the quoted text that starts at `start` and ends before `i`, or '' for any other text. */
+	const quotedName = (start: number): string => {
+		const name = sql.slice(start + 1, i - 1)
+		return quotedNamesCanCall && /^[\w$]+$/.test(name) ? name : ''
+	}
+
 	while (i < length) {
 		const ch = sql[i]
 		const next = sql[i + 1]
@@ -274,7 +283,7 @@ export function stripSqlCommentsAndLiterals(sql: string, dialect: SqlLexDialect)
 		}
 
 		if (ch === '/' && next === '*') {
-			if (dialect === 'mysql' && sql[i + 2] === '!') {
+			if (dialect === 'mysql' && /^M?!/.test(sql.slice(i + 2, i + 4))) {
 				throw new Error('MySQL executable comments (/*! ... */) are not allowed')
 			}
 			const nests = dialect === 'postgres' || dialect === 'mssql'
@@ -307,14 +316,19 @@ export function stripSqlCommentsAndLiterals(sql: string, dialect: SqlLexDialect)
 		}
 
 		if (ch === '"') {
+			if (dialect === 'postgres' && /^U&$/i.test(sql.slice(Math.max(0, i - 2), i)) && !isIdentifierChar(sql[i - 3])) {
+				throw new Error('Names with Unicode escapes (U&"...") are not allowed')
+			}
+			const start = i
 			skipQuoted('"', dialect === 'mysql')
-			out += dialect === 'mysql' ? "''" : '""'
+			out += `"${quotedName(start)}"`
 			continue
 		}
 
 		if (ch === '`' && (dialect === 'mysql' || dialect === 'sqlite')) {
+			const start = i
 			skipQuoted('`', false)
-			out += '""'
+			out += `"${quotedName(start)}"`
 			continue
 		}
 
@@ -325,7 +339,7 @@ export function stripSqlCommentsAndLiterals(sql: string, dialect: SqlLexDialect)
 		}
 
 		if (ch === '$' && dialect === 'postgres' && !isIdentifierChar(sql[i - 1])) {
-			const tag = sql.slice(i).match(/^\$([A-Za-z_][A-Za-z0-9_]*)?\$/)
+			const tag = sql.slice(i).match(/^\$([A-Za-z_\u0080-\uffff][\w\u0080-\uffff]*)?\$/)
 			if (tag) {
 				const end = sql.indexOf(tag[0], i + tag[0].length)
 				if (end === -1) {
@@ -341,7 +355,7 @@ export function stripSqlCommentsAndLiterals(sql: string, dialect: SqlLexDialect)
 		i++
 	}
 
-	return out
+	return out.replace(/"([\w$]*)"(\s*\()?/g, (_match, name, call) => name && call ? ` ${name}${call}` : `""${call ?? ''}`)
 }
 
 /**
