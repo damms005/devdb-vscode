@@ -1,3 +1,9 @@
+## 4.0.4
+
+### Changed
+
+- The read-only checks for AI agents are stricter.
+
 ## 4.0.3
 
 ### Added

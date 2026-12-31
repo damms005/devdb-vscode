@@ -10,7 +10,7 @@
     "id": "677133822",
     "subfolder": "src/services/mcp"
   },
-  "version": "4.0.3",
+  "version": "4.0.4",
   "icons": [
     {
       "src": "https://raw.githubusercontent.com/damms005/devdb-vscode/main/resources/devdb-128x128.png",
